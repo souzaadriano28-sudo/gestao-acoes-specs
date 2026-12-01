@@ -45,17 +45,17 @@ Como não há submódulos, a reprodução exata depende da combinação dos trê
 
 | Componente | Repositório | Branch | Commit validado |
 | --- | --- | --- | --- |
-| Backend | `gestao-acoes-spring` | `main` | `b2ab3f7ab4c7545c6e4f16cc5771ad85a56bd66d` |
-| Frontend | `gestao-acoes-ui` | `master` | `543bed5bb0e070d2f7ad833d6038a00262990fd9` |
+| Backend | `gestao-acoes-spring` | `main` | `7c10763772dd67dc25738b10be69334282e99cc2` |
+| Frontend | `gestao-acoes-ui` | `master` | `7816e6899bee962f625a8bf293148a1a67076f11` |
 
 Depois dos três clones, use os comandos abaixo para reproduzir exatamente essa combinação:
 
 ```powershell
-git -C gestao-acoes-spring fetch origin feature/enable-secure-multi-user-ownership
-git -C gestao-acoes-spring switch --detach b2ab3f7ab4c7545c6e4f16cc5771ad85a56bd66d
+git -C gestao-acoes-spring fetch origin main
+git -C gestao-acoes-spring switch --detach 7c10763772dd67dc25738b10be69334282e99cc2
 
-git -C gestao-acoes-ui fetch origin feature/enable-secure-multi-user-ownership
-git -C gestao-acoes-ui switch --detach 543bed5bb0e070d2f7ad833d6038a00262990fd9
+git -C gestao-acoes-ui fetch origin master
+git -C gestao-acoes-ui switch --detach 7816e6899bee962f625a8bf293148a1a67076f11
 ```
 
 `switch --detach` é apropriado para reprodução exata; para desenvolvimento, troque para uma branch própria antes de alterar arquivos.
@@ -306,7 +306,7 @@ npm.cmd run build
 
 `npm.cmd ci` instala exatamente as versões registradas em `package-lock.json`, tornando a instalação reproduzível em um clone limpo.
 
-Na validação final do projeto, o backend possui 142 testes aprovados e o frontend possui 145 testes aprovados em 24 arquivos de spec.
+Na validação final, o backend passou 150 testes e o frontend 154 testes Angular; o Playwright passou 9 cenários E2E. O JaCoCo registrou 89,20% de cobertura de linhas e 67,62% de ramos no backend.
 
 ## Fontes de dados e moedas
 
@@ -321,6 +321,7 @@ Cada informação pode conter hora de referência (o dado no provedor) e hora de
 A API é organizada pelos grupos abaixo:
 
 - Autenticação: `/auth`.
+- Administração de contas e papéis: `/admin/usuarios` (restrita a `ADMIN`).
 - Ações: `/acoes`.
 - Corretoras: `/corretoras`.
 - Operações históricas: `/operacoes`.
@@ -336,9 +337,9 @@ Migrations já aplicadas não devem ser editadas. O ledger de operações preser
 
 ## Segurança
 
-- Sessões autenticadas são mantidas pelo cookie `ATLAS_SESSION`, com `HttpOnly` e `SameSite=Lax`.
-- Requisições mutáveis usam proteção CSRF com o cabeçalho `X-CSRF-TOKEN`.
-- Leituras e mutações de ativos, corretoras, operações e posições são limitadas ao proprietário autenticado.
+- O login emite JWT Bearer; o frontend mantém o token em `sessionStorage` da aba e confirma identidade e papéis com o backend ao recarregar.
+- As chamadas do frontend usam `Authorization: Bearer` sem cookies ou CSRF. A compatibilidade temporária por sessão no backend mantém CSRF nas escritas autenticadas por cookie.
+- `USER` administra somente os dados da própria carteira. `ADMIN` administra contas e papéis, sem acesso financeiro automático; uma conta pode receber ambos os papéis.
 - Segredos são fornecidos por variáveis de ambiente; `.env` não deve ser versionado.
 
 ## Roteiro de demonstração
