@@ -306,7 +306,7 @@ npm.cmd run build
 
 `npm.cmd ci` instala exatamente as versões registradas em `package-lock.json`, tornando a instalação reproduzível em um clone limpo.
 
-Na validação final, o backend passou 150 testes e o frontend 154 testes Angular; o Playwright passou 9 cenários E2E. O JaCoCo registrou 89,20% de cobertura de linhas e 67,62% de ramos no backend.
+Na validação final, o backend passou 150 testes e o frontend 156 testes Angular; o Playwright passou 9 cenários E2E. O JaCoCo registrou 89,20% de cobertura de linhas e 67,62% de ramos no backend.
 
 ## Fontes de dados e moedas
 
