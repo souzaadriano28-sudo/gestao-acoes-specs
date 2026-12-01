@@ -62,7 +62,7 @@ git -C gestao-acoes-ui switch --detach 543bed5bb0e070d2f7ad833d6038a00262990fd9
 
 ## Funcionalidades
 
-- Autenticação com sessão e isolamento de dados por usuário.
+- Autenticação JWT Bearer, papéis USER e ADMIN e isolamento de dados por usuário.
 - Ativos brasileiros e americanos, com moedas BRL e USD.
 - Cadastro e consulta de corretoras.
 - Registro, prévia, edição e exclusão de operações históricas de compra e venda.
@@ -161,6 +161,7 @@ O arquivo `.env` não deve ser versionado. As variáveis presentes no exemplo s�
 | `TWELVEDATA_API_KEY` | Credencial para cotações Twelve Data. | Obrigatória. |
 | `ADMIN_INITIAL_USERNAME` | Usuário administrativo inicial. | Obrigatória. |
 | `ADMIN_INITIAL_PASSWORD` | Senha administrativa inicial. | Obrigatória. |
+| `AUTH_JWT_SECRET_BASE64` | Chave de assinatura JWT em Base64, com pelo menos 32 bytes aleatórios. | Obrigatória. |
 | `AUTH_MAX_ATTEMPTS` | Limite de tentativas de autenticação. | Opcional, possui padrão. |
 | `AUTH_ATTEMPT_WINDOW` | Janela das tentativas. | Opcional, possui padrão. |
 | `AUTH_LOCK_DURATION` | Duração do bloqueio temporário. | Opcional, possui padrão. |
@@ -170,13 +171,28 @@ O arquivo `.env` não deve ser versionado. As variáveis presentes no exemplo s�
 
 Nunca copie valores de `.env` para o README, commits, logs ou issues.
 
+Gere a chave JWT em uma sessão do PowerShell na raiz do projeto. O comando define a variável do processo sem imprimir a chave nem gravar arquivos.
+
+```powershell
+$atlasJwtBytes = New-Object byte[] 32
+$atlasJwtRng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    $atlasJwtRng.GetBytes($atlasJwtBytes)
+    $env:AUTH_JWT_SECRET_BASE64 = [Convert]::ToBase64String($atlasJwtBytes)
+} finally {
+    $atlasJwtRng.Dispose()
+}
+```
+
+Execute o Compose nessa mesma sessão. A variável do PowerShell tem prioridade sobre o arquivo de ambiente. Para manter os tokens válidos entre reinicializações, guarde a chave em um cofre e carregue o mesmo valor nas próximas sessões. Gerar outra chave invalida os tokens emitidos com a anterior.
+
 ### 4. Validar a configuração
 
 ```powershell
-docker compose --env-file .env config
+docker compose --env-file .env config --quiet
 ```
 
-Esse comando valida a composição e interpola as variáveis, mas não inicia os containers. Corrija qualquer mensagem de variável obrigatória ausente antes de continuar. Como a saída pode conter segredos interpolados, não a publique.
+Esse comando valida a composição e interpola as variáveis sem imprimir a configuração resolvida ou iniciar os containers. Corrija qualquer mensagem de variável obrigatória ausente antes de continuar. O backend também valida o formato e o tamanho da chave JWT na inicialização.
 
 ### 5. Construir e iniciar
 
@@ -240,7 +256,7 @@ Não use `docker compose down -v` durante o uso normal: `-v` remove volumes e po
 | --- | --- |
 | Docker Desktop não iniciado | Abra o Docker Desktop, aguarde o daemon e repita `docker compose --env-file .env ps`. |
 | Porta ocupada | Altere somente `FRONTEND_PORT` no `.env` e suba novamente o frontend. |
-| Variável ausente | Execute `docker compose --env-file .env config` e preencha a variável indicada. |
+| Variável ausente | Execute `docker compose --env-file .env config --quiet` e preencha a variável indicada. |
 | Diretório de projeto ausente | Confira a estrutura de clones da etapa 4; o Compose precisa dos dois diretórios irmãos. |
 | Container unhealthy | Consulte `docker compose --env-file .env logs --tail 100 <serviço>` antes de recriar qualquer coisa. |
 | Frontend com build antigo | Reconstrua apenas o frontend com `up -d --build frontend`. |
@@ -248,7 +264,7 @@ Não use `docker compose down -v` durante o uso normal: `-v` remove volumes e po
 
 ## Execução local para desenvolvimento
 
-O desenvolvimento local requer PostgreSQL acessível e variáveis fornecidas pelo ambiente. O Spring não lê o arquivo `.env` automaticamente fora do Compose. No Compose, `DB_URL` é montada para apontar ao serviço `postgres`; fora dele, informe `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` para o PostgreSQL local ou remoto desejado. Para usar integrações reais, também forneça `BRAPI_TOKEN`, `TWELVEDATA_API_KEY`, `ADMIN_INITIAL_USERNAME` e `ADMIN_INITIAL_PASSWORD` pelo ambiente.
+O desenvolvimento local requer PostgreSQL acessível e variáveis fornecidas pelo ambiente. O Spring não lê o arquivo `.env` automaticamente fora do Compose. No Compose, `DB_URL` é montada para apontar ao serviço `postgres`; fora dele, informe `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` para o PostgreSQL local ou remoto desejado. Para usar integrações reais, também forneça `BRAPI_TOKEN`, `TWELVEDATA_API_KEY`, `ADMIN_INITIAL_USERNAME`, `ADMIN_INITIAL_PASSWORD` e `AUTH_JWT_SECRET_BASE64` pelo ambiente.
 
 ### Backend
 
