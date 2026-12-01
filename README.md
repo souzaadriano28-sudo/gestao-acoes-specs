@@ -46,7 +46,7 @@ Como não há submódulos, a reprodução exata depende da combinação dos trê
 | Componente | Repositório | Branch | Commit validado |
 | --- | --- | --- | --- |
 | Backend | `gestao-acoes-spring` | `main` | `7c10763772dd67dc25738b10be69334282e99cc2` |
-| Frontend | `gestao-acoes-ui` | `master` | `7816e6899bee962f625a8bf293148a1a67076f11` |
+| Frontend | `gestao-acoes-ui` | `master` | `0ddfa95427854cbceff662776070129e832e187a` |
 
 Depois dos três clones, use os comandos abaixo para reproduzir exatamente essa combinação:
 
@@ -55,7 +55,7 @@ git -C gestao-acoes-spring fetch origin main
 git -C gestao-acoes-spring switch --detach 7c10763772dd67dc25738b10be69334282e99cc2
 
 git -C gestao-acoes-ui fetch origin master
-git -C gestao-acoes-ui switch --detach 7816e6899bee962f625a8bf293148a1a67076f11
+git -C gestao-acoes-ui switch --detach 0ddfa95427854cbceff662776070129e832e187a
 ```
 
 `switch --detach` é apropriado para reprodução exata; para desenvolvimento, troque para uma branch própria antes de alterar arquivos.
