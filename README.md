@@ -45,24 +45,24 @@ Como não há submódulos, a reprodução exata depende da combinação dos trê
 
 | Componente | Repositório | Branch | Commit validado |
 | --- | --- | --- | --- |
-| Backend | `gestao-acoes-spring` | `main` | `b2ab3f7ab4c7545c6e4f16cc5771ad85a56bd66d` |
-| Frontend | `gestao-acoes-ui` | `master` | `543bed5bb0e070d2f7ad833d6038a00262990fd9` |
+| Backend | `gestao-acoes-spring` | `main` | `7c10763772dd67dc25738b10be69334282e99cc2` |
+| Frontend | `gestao-acoes-ui` | `master` | `7816e6899bee962f625a8bf293148a1a67076f11` |
 
 Depois dos três clones, use os comandos abaixo para reproduzir exatamente essa combinação:
 
 ```powershell
-git -C gestao-acoes-spring fetch origin feature/enable-secure-multi-user-ownership
-git -C gestao-acoes-spring switch --detach b2ab3f7ab4c7545c6e4f16cc5771ad85a56bd66d
+git -C gestao-acoes-spring fetch origin main
+git -C gestao-acoes-spring switch --detach 7c10763772dd67dc25738b10be69334282e99cc2
 
-git -C gestao-acoes-ui fetch origin feature/enable-secure-multi-user-ownership
-git -C gestao-acoes-ui switch --detach 543bed5bb0e070d2f7ad833d6038a00262990fd9
+git -C gestao-acoes-ui fetch origin master
+git -C gestao-acoes-ui switch --detach 7816e6899bee962f625a8bf293148a1a67076f11
 ```
 
 `switch --detach` é apropriado para reprodução exata; para desenvolvimento, troque para uma branch própria antes de alterar arquivos.
 
 ## Funcionalidades
 
-- Autenticação com sessão e isolamento de dados por usuário.
+- Autenticação JWT Bearer, papéis USER e ADMIN e isolamento de dados por usuário.
 - Ativos brasileiros e americanos, com moedas BRL e USD.
 - Cadastro e consulta de corretoras.
 - Registro, prévia, edição e exclusão de operações históricas de compra e venda.
@@ -161,6 +161,7 @@ O arquivo `.env` não deve ser versionado. As variáveis presentes no exemplo s�
 | `TWELVEDATA_API_KEY` | Credencial para cotações Twelve Data. | Obrigatória. |
 | `ADMIN_INITIAL_USERNAME` | Usuário administrativo inicial. | Obrigatória. |
 | `ADMIN_INITIAL_PASSWORD` | Senha administrativa inicial. | Obrigatória. |
+| `AUTH_JWT_SECRET_BASE64` | Chave de assinatura JWT em Base64, com pelo menos 32 bytes aleatórios. | Obrigatória. |
 | `AUTH_MAX_ATTEMPTS` | Limite de tentativas de autenticação. | Opcional, possui padrão. |
 | `AUTH_ATTEMPT_WINDOW` | Janela das tentativas. | Opcional, possui padrão. |
 | `AUTH_LOCK_DURATION` | Duração do bloqueio temporário. | Opcional, possui padrão. |
@@ -170,13 +171,28 @@ O arquivo `.env` não deve ser versionado. As variáveis presentes no exemplo s�
 
 Nunca copie valores de `.env` para o README, commits, logs ou issues.
 
+Gere a chave JWT em uma sessão do PowerShell na raiz do projeto. O comando define a variável do processo sem imprimir a chave nem gravar arquivos.
+
+```powershell
+$atlasJwtBytes = New-Object byte[] 32
+$atlasJwtRng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    $atlasJwtRng.GetBytes($atlasJwtBytes)
+    $env:AUTH_JWT_SECRET_BASE64 = [Convert]::ToBase64String($atlasJwtBytes)
+} finally {
+    $atlasJwtRng.Dispose()
+}
+```
+
+Execute o Compose nessa mesma sessão. A variável do PowerShell tem prioridade sobre o arquivo de ambiente. Para manter os tokens válidos entre reinicializações, guarde a chave em um cofre e carregue o mesmo valor nas próximas sessões. Gerar outra chave invalida os tokens emitidos com a anterior.
+
 ### 4. Validar a configuração
 
 ```powershell
-docker compose --env-file .env config
+docker compose --env-file .env config --quiet
 ```
 
-Esse comando valida a composição e interpola as variáveis, mas não inicia os containers. Corrija qualquer mensagem de variável obrigatória ausente antes de continuar. Como a saída pode conter segredos interpolados, não a publique.
+Esse comando valida a composição e interpola as variáveis sem imprimir a configuração resolvida ou iniciar os containers. Corrija qualquer mensagem de variável obrigatória ausente antes de continuar. O backend também valida o formato e o tamanho da chave JWT na inicialização.
 
 ### 5. Construir e iniciar
 
@@ -240,7 +256,7 @@ Não use `docker compose down -v` durante o uso normal: `-v` remove volumes e po
 | --- | --- |
 | Docker Desktop não iniciado | Abra o Docker Desktop, aguarde o daemon e repita `docker compose --env-file .env ps`. |
 | Porta ocupada | Altere somente `FRONTEND_PORT` no `.env` e suba novamente o frontend. |
-| Variável ausente | Execute `docker compose --env-file .env config` e preencha a variável indicada. |
+| Variável ausente | Execute `docker compose --env-file .env config --quiet` e preencha a variável indicada. |
 | Diretório de projeto ausente | Confira a estrutura de clones da etapa 4; o Compose precisa dos dois diretórios irmãos. |
 | Container unhealthy | Consulte `docker compose --env-file .env logs --tail 100 <serviço>` antes de recriar qualquer coisa. |
 | Frontend com build antigo | Reconstrua apenas o frontend com `up -d --build frontend`. |
@@ -248,7 +264,7 @@ Não use `docker compose down -v` durante o uso normal: `-v` remove volumes e po
 
 ## Execução local para desenvolvimento
 
-O desenvolvimento local requer PostgreSQL acessível e variáveis fornecidas pelo ambiente. O Spring não lê o arquivo `.env` automaticamente fora do Compose. No Compose, `DB_URL` é montada para apontar ao serviço `postgres`; fora dele, informe `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` para o PostgreSQL local ou remoto desejado. Para usar integrações reais, também forneça `BRAPI_TOKEN`, `TWELVEDATA_API_KEY`, `ADMIN_INITIAL_USERNAME` e `ADMIN_INITIAL_PASSWORD` pelo ambiente.
+O desenvolvimento local requer PostgreSQL acessível e variáveis fornecidas pelo ambiente. O Spring não lê o arquivo `.env` automaticamente fora do Compose. No Compose, `DB_URL` é montada para apontar ao serviço `postgres`; fora dele, informe `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` para o PostgreSQL local ou remoto desejado. Para usar integrações reais, também forneça `BRAPI_TOKEN`, `TWELVEDATA_API_KEY`, `ADMIN_INITIAL_USERNAME`, `ADMIN_INITIAL_PASSWORD` e `AUTH_JWT_SECRET_BASE64` pelo ambiente.
 
 ### Backend
 
@@ -290,7 +306,7 @@ npm.cmd run build
 
 `npm.cmd ci` instala exatamente as versões registradas em `package-lock.json`, tornando a instalação reproduzível em um clone limpo.
 
-Na validação final do projeto, o backend possui 142 testes aprovados e o frontend possui 145 testes aprovados em 24 arquivos de spec.
+Na validação final, o backend passou 150 testes e o frontend 154 testes Angular; o Playwright passou 9 cenários E2E. O JaCoCo registrou 89,20% de cobertura de linhas e 67,62% de ramos no backend.
 
 ## Fontes de dados e moedas
 
@@ -305,6 +321,7 @@ Cada informação pode conter hora de referência (o dado no provedor) e hora de
 A API é organizada pelos grupos abaixo:
 
 - Autenticação: `/auth`.
+- Administração de contas e papéis: `/admin/usuarios` (restrita a `ADMIN`).
 - Ações: `/acoes`.
 - Corretoras: `/corretoras`.
 - Operações históricas: `/operacoes`.
@@ -320,9 +337,9 @@ Migrations já aplicadas não devem ser editadas. O ledger de operações preser
 
 ## Segurança
 
-- Sessões autenticadas são mantidas pelo cookie `ATLAS_SESSION`, com `HttpOnly` e `SameSite=Lax`.
-- Requisições mutáveis usam proteção CSRF com o cabeçalho `X-CSRF-TOKEN`.
-- Leituras e mutações de ativos, corretoras, operações e posições são limitadas ao proprietário autenticado.
+- O login emite JWT Bearer; o frontend mantém o token em `sessionStorage` da aba e confirma identidade e papéis com o backend ao recarregar.
+- As chamadas do frontend usam `Authorization: Bearer` sem cookies ou CSRF. A compatibilidade temporária por sessão no backend mantém CSRF nas escritas autenticadas por cookie.
+- `USER` administra somente os dados da própria carteira. `ADMIN` administra contas e papéis, sem acesso financeiro automático; uma conta pode receber ambos os papéis.
 - Segredos são fornecidos por variáveis de ambiente; `.env` não deve ser versionado.
 
 ## Roteiro de demonstração
